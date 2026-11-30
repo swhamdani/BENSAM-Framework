@@ -1,49 +1,38 @@
-# File: tests/test_core.py
+"""Tests for the BENSAM Framework prototype."""
 
-"""
-This module contains unit tests for the framework's core components.
-It demonstrates the use of pytest fixtures and parametrization for
-clean and efficient testing.
-"""
+import json
+
 import pytest
-from unittest.mock import Mock
-from my_framework.core import DataPipeline
 
-# Pytest Fixture: A reusable component for test setup
-@pytest.fixture
-def mock_pipeline_components():
-    """
-    Provides mock objects for the pipeline's interfaces.
-    """
-    mock_source = Mock()
-    mock_source.get_data.return_value = "raw data"
-    mock_processor = Mock()
-    mock_processor.process_data.return_value = "processed data"
-    mock_sink = Mock()
-    return mock_source, mock_processor, mock_sink
+from audit import SmartContract
+from core import BENSAMFramework
 
-def test_pipeline_runs_successfully(mock_pipeline_components):
-    """
-    Tests that the DataPipeline's run method orchestrates calls correctly.
-    """
-    mock_source, mock_processor, mock_sink = mock_pipeline_components
-    pipeline = DataPipeline(mock_source, mock_processor, mock_sink)
-    pipeline.run()
 
-    # Assert that the correct methods were called
-    mock_source.get_data.assert_called_once()
-    mock_processor.process_data.assert_called_once_with("raw data")
-    mock_sink.load_data.assert_called_once_with("processed data")
+@pytest.mark.parametrize(
+    "device, expected",
+    [
+        ({"name": "HP_Elitebook", "type": "Laptop", "ip": "192.168.0.10", "os": "Windows 11"}, "Compliant"),
+        ({"name": "Old_Laptop", "type": "Laptop", "ip": "192.168.0.11", "os": "Windows 7"}, "Outdated or unverified OS version"),
+        ({"name": "Office_Printer", "type": "Printer", "ip": "192.168.0.15", "os": "Embedded OS"}, "Unauthorized external communication"),
+        ({"name": "Main_Router", "type": "Router", "ip": "192.168.0.1", "os": "RouterOS"}, "Compliant"),
+        ({"name": "Edge_Router", "type": "Router", "ip": "10.0.0.1", "os": "RouterOS"}, "Router outside internal network range"),
+        ({"name": "Smart_Camera", "type": "IoT", "ip": "192.168.0.25", "os": "TinyLinux"}, "Open port detected on IoT device"),
+        ({"name": "Unknown", "type": "Switch", "ip": "192.168.0.2", "os": "?"}, "Unknown device type or policy not defined"),
+    ],
+)
+def test_policy_rules(device, expected):
+    assert SmartContract().check_policy(device) == expected
 
-# Pytest Parametrization: Runs the same test with different inputs
-@pytest.mark.parametrize("input_data, expected_output",)
-def test_mock_processor_uppercase(input_data, expected_output):
-    """
-    A simple test to demonstrate the processor's behavior using a mock.
-    """
-    mock_processor = Mock()
-    mock_processor.process_data.return_value = input_data.upper()
-    
-    result = mock_processor.process_data(input_data)
-    
-    assert result == expected_output
+
+def test_full_run_writes_report(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    BENSAMFramework().run()
+
+    reports = list(tmp_path.glob("bensam_report_*.json"))
+    assert len(reports) == 1
+
+    report = json.loads(reports[0].read_text())
+    assert report["metadata"]["total_devices"] == 4
+    assert report["metadata"]["total_violations"] == 2
+    flagged = {v["device"]["name"] for v in report["violations"]}
+    assert flagged == {"Office_Printer", "Smart_Camera"}
