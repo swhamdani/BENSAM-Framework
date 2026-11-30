@@ -1,161 +1,138 @@
-
 # Blockchain-Enhanced Network Scanning and Monitoring (BENSAM) Framework
 
-The **Blockchain-Enhanced Network Scanning and Monitoring (BENSAM) Framework** is a conceptual, multi-layered system engineered for comprehensive, verifiable, and tamper-proof network security.
+Reference prototype for the Blockchain-Enhanced Network Scanning and Monitoring (BENSAM) Framework, published in *Blockchains* (MDPI), 2025.
 
-By leveraging blockchain technology, modular design, and object-oriented principles, BENSAM provides a scalable and auditable approach to network monitoring, traffic logging, device profiling, and compliance enforcement.
+> **Status: conceptual prototype (2025).** This repository demonstrates the BENSAM Framework pipeline and its policy rules on a fixed set of sample devices and traffic records. It does not scan a live network, and it does not run on a blockchain network. The blockchain layer is represented by a logging stub and a standalone Go program that mirrors the smart contract rules. See [What is implemented](#what-is-implemented) for details.
+>
+> The follow-on work, the **Blockchain-Enhanced Network Scanning and Monitoring (BENSAM) Tool** (2026), is a separate implementation. Its implementation and manuscript are under revision, and it is not part of this repository.
 
----
+## Authors
 
-## 🚀 Key Features
+- **Syed Wasif Abbas Hamdani** (first author)
+- **Kamran Ali**
+- **Dr. Zia Muhammad**, Assistant Professor, University of Jamestown, North Dakota, USA (mentor and corresponding author)
 
-- **Modular Architecture** – Breaks down complex tasks into reusable, manageable components.  
-- **Object-Oriented Principles** – Applies the Single-Responsibility Principle (SRP) and Dependency Inversion Principle (DIP) for flexibility and loose coupling.  
-- **Open-Closed Principle (OCP)** – Core logic interacts with abstract interfaces, making the system easily extensible without modifying existing code.  
-- **Blockchain Integration** – Uses Hyperledger Fabric (simulated in prototype) for immutability, integrity verification, and auditable security events.  
-- **Device & Traffic Policy Enforcement** – Smart contracts evaluate multiple device types (Laptop, Printer, Router, IoT) for compliance.  
-- **Secure Data Flow** – Logs are hashed and stored off-chain; reference IDs recorded on-chain for verification.  
-- **Automated Testing with pytest** – Simplifies test writing, encourages higher coverage, and ensures maintainability.  
+## The idea
 
----
+Security policies are easy to write and hard to verify. Firewalls get disabled, unauthorized devices join the network, and devices talk to places they should not. A compliance report is only as trustworthy as the evidence behind it, so the BENSAM Framework asks how scan and policy evidence can be recorded in a way that a third party can later verify.
 
-## 🏛️ System Architecture
+The BENSAM Framework proposes four layers:
 
-BENSAM follows a multi-layered architecture:
+1. **Network scanning agents** discover devices and observe traffic.
+2. **A logging and event aggregation layer** keeps the full records off-chain and prepares a hash, metadata and a reference ID for each record.
+3. **A blockchain layer (Hyperledger Fabric)** orders and commits those references, and chaincode (smart contracts) evaluates policy rules.
+4. **A monitoring and audit layer** retrieves records, recomputes their hashes and checks them against the on-chain references.
 
-1. **Network Scanning Agents** – Generate raw device and traffic logs.  
-2. **Logging & Event Aggregator Layer** – Processes, filters, and hashes payloads.  
-   - Stores full payload in an Off-Chain Data Store.  
-   - Generates a transaction proposal containing the hash, metadata, and reference ID.  
-3. **Blockchain Layer (Hyperledger Fabric)** –  
-   - Ordering Service packages transactions.  
-   - Peer Nodes endorse and commit transactions.  
-   - Chaincode (smart contracts) enforce compliance policies.  
-4. **Monitoring & Audit Layer** – Queries on-chain hashes, retrieves off-chain logs, recomputes hashes, and verifies integrity.  
+![BENSAM Framework architecture](BENSAM.png)
 
-> This ensures tamper-proof, transparent, and auditable security monitoring.
+## What is implemented
 
----
+| Component | In this repository | Status |
+|---|---|---|
+| Pipeline (scan, profile, traffic, policy, report) | `core.py` | Implemented, runs end to end |
+| Network scanning | `core.py`, `network_scan()` | Simulated: four fixed sample devices |
+| Traffic monitoring | `core.py`, `traffic_monitoring()` | Simulated: four fixed sample flows |
+| Policy rules (Laptop, Printer, Router, IoT) | `audit.py`, `SmartContract` | Implemented in Python as rule-based checks |
+| Smart contract | `chaincode/bensam.go` | Standalone Go program with the same rules; not yet packaged as Fabric chaincode |
+| Blockchain logging | `audit.py`, `BlockchainAudit` | Stub: events are printed, not hashed or committed |
+| Off-chain store and hash verification | (none) | Not implemented in this prototype |
+| JSON compliance report | `core.py`, `generate_reports()` | Implemented |
+| Abstract interfaces | `interfaces.py` | Defined, not yet used by `core.py` |
 
-## 📂 Project Structure
+### Policy rules in the prototype
+
+- **Printer:** flagged for unauthorized external communication.
+- **Laptop:** must run an approved OS (Windows 11 or Ubuntu 22.04).
+- **Router:** must have an address in the internal range (`192.168.x.x`).
+- **IoT:** flagged for an open port.
+
+These rules are illustrative. They show where organization-specific policy would plug in, not a complete policy set.
+
+## Project structure
 
 ```
 BENSAM-Framework/
-│── core.py                # Core orchestration pipeline (scan, profile, traffic, policy, reporting)
-│── audit.py               # Blockchain logging, SmartContract class, audit & compliance checks
-│── chaincode/bensam.go    # Prototype Go chaincode for policy enforcement simulation
-│── interfaces.py          # Abstract interfaces (Dependency Inversion Principle)
-│── tests/
-│    └── test_core.py      # pytest example with fixtures & parametrization
-│── output/bensam_report_20251030_140037.json    # Sample execution output  
-│── README.md              # Project documentation
-│── requirements.txt       # Python dependencies
+├── core.py           # Pipeline: scan, profile, traffic, policy, report
+├── audit.py          # In-memory database, blockchain logging stub, policy rules
+├── interfaces.py     # Abstract interfaces for future extension
+├── chaincode/
+│   └── bensam.go     # Go version of the policy rules
+├── output/
+│   └── bensam_report_20251030_140037.json   # Sample report
+├── test_core.py      # pytest tests
+├── BENSAM.png        # Architecture figure
+├── requirements.txt
+└── LICENSE
 ```
 
----
+## Running it
 
-## 🧩 Core Components
+Requires Python 3.9 or later.
 
-### **interfaces.py**
-- Defines abstract interfaces to decouple core logic from implementation.  
-- Promotes loose coupling and flexibility.  
-- Allows new modules to be added without modifying the core system.
-
-### **core.py**
-- Implements the orchestration pipeline: network scan → device profiling → traffic monitoring → policy enforcement → reporting.  
-- Follows the **Open-Closed Principle (OCP)**.  
-- Supports multi-device types: Laptop, Printer, Router, IoT.  
-- Outputs JSON reports with device, traffic, and violation details.  
-- **Run & Test:** Execute `core.py` directly with Python; results are automatically saved as JSON reports.
-
-### **audit.py**
-- Simulates blockchain logging and SmartContract-based policy evaluation.  
-- Policy enforcement rules cover multiple device types:
-  - Printers: cannot access external IPs  
-  - Laptops: OS compliance check (Windows 11 / Ubuntu 22.04)  
-  - Routers: must have internal IP range  
-  - IoT: simulated open port detection  
-
----
-
-## ✅ Testing
-
-The framework uses **pytest** for automated testing.
-
-**Why pytest?**  
-- Simple syntax with plain `assert` statements  
-- Fixtures for reusable test setup/teardown  
-- Parametrization for multiple inputs  
-- Rich plugin ecosystem for flexibility
-
-**Example Test File: `tests/test_core.py`**
-
-```python
-import pytest
-from core import BENSAMFramework
-
-@pytest.fixture
-def sample_input():
-    return {"event": "scan", "status": "success"}
-
-@pytest.mark.parametrize("input_data", [
-    {"event": "scan", "status": "success"},
-    {"event": "monitor", "status": "failure"}
-])
-def test_core_processing(input_data):
-    core = BENSAMFramework()
-    result = core.run()  # runs scan, monitoring, and policy enforcement
-    assert isinstance(result, type(None))  # basic placeholder assertion
+```bash
+git clone https://github.com/swhamdani/BENSAM-Framework.git
+cd BENSAM-Framework
+pip install -r requirements.txt
+python core.py
 ```
 
-Run tests:
+The run prints each step and writes a report named `bensam_report_<timestamp>.json` to the current directory. With the sample data, it reports 4 devices and 2 policy violations (the printer and the IoT camera). A sample report is in `output/`.
+
+To run the Go version of the policy rules:
+
+```bash
+cd chaincode
+go run bensam.go
+```
+
+## Tests
 
 ```bash
 pytest -v
 ```
 
----
+The tests check each policy rule and confirm that a full run produces a report with the expected device and violation counts.
 
-## 🛠️ Installation & Usage
+## Roadmap
 
-### Clone the repository
+These are directions, not features of this repository:
 
-```bash
-git clone https://github.com/swhamdani/BENSAM-Framework.git
-cd BENSAM-Framework
+- Replace the simulated scan with real scanner input (for example Nmap and OpenVAS results).
+- Hash each record, keep it in an off-chain store, and commit the hash and reference ID to a Hyperledger Fabric network.
+- Package the policy rules as Fabric chaincode.
+- Implement the audit layer's verification step: recompute hashes and detect altered or missing records.
+- Wire `core.py` to the abstract interfaces so scanners, stores and ledgers can be swapped.
+
+## Citation
+
+If you use this work, please cite:
+
+S. W. A. Hamdani, K. Ali, and Z. Muhammad, "Blockchain-Enhanced Network Scanning and Monitoring (BENSAM) Framework," *Blockchains*, vol. 4, no. 1, art. 1, 2025. DOI: [10.3390/blockchains4010001](https://doi.org/10.3390/blockchains4010001)
+
+```bibtex
+@article{hamdani2025bensam,
+  author  = {Hamdani, Syed Wasif Abbas and Ali, Kamran and Muhammad, Zia},
+  title   = {Blockchain-Enhanced Network Scanning and Monitoring ({BENSAM}) Framework},
+  journal = {Blockchains},
+  volume  = {4},
+  number  = {1},
+  pages   = {1},
+  year    = {2025},
+  doi     = {10.3390/blockchains4010001}
+}
 ```
 
-### Install dependencies
+The BENSAM Framework was also presented at the DNSSEC and Security Workshop, ICANN87 (remote presentation), 21 October 2026.
 
-```bash
-pip install -r requirements.txt
-```
+## Contact
 
-### Run core.py to execute framework
+Syed Wasif Abbas Hamdani
 
-```bash
-python core.py
-```
+- Website: https://swhamdani.github.io/
+- Google Scholar: https://scholar.google.com/citations?user=LyV-tMEAAAAJ&hl=en
+- LinkedIn: https://www.linkedin.com/in/wasifhamdani/
+- ORCID: https://orcid.org/0000-0003-1015-1104
 
-> Output JSON reports will be generated automatically without requiring any `ref_id` input.
+## License
 
-### Run tests
-
-```bash
-pytest
-```
-
----
-
-## 📖 Future Directions
-
-- Integration with real-world **network scanning tools**  
-- Extended blockchain support beyond Hyperledger (e.g., Ethereum, Polygon)  
-- Advanced **AI/ML anomaly detection modules**  
-- Web-based dashboard for **visualizing audit logs and compliance reports**  
-
----
-
-## 📜 License
-
-This project is licensed under the **MIT License** – free to use, modify, and distribute with attribution.
+MIT License. See [LICENSE](LICENSE).
